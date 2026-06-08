@@ -1,0 +1,489 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Digital Citizenship Sky Ninja</title>
+
+<style>
+*{
+    margin:0;
+    padding:0;
+    box-sizing:border-box;
+}
+
+body{
+    overflow:hidden;
+    font-family:Arial,Helvetica,sans-serif;
+    background:
+    radial-gradient(circle at top,#18304f,#09131f 70%);
+    color:white;
+}
+
+#gameArea{
+    width:100vw;
+    height:100vh;
+    position:relative;
+    overflow:hidden;
+}
+
+#hud{
+    position:absolute;
+    top:10px;
+    left:10px;
+    z-index:1000;
+    background:rgba(0,0,0,.4);
+    padding:10px 15px;
+    border-radius:12px;
+    border:1px solid #4ff;
+}
+
+#questionBox{
+    position:absolute;
+    top:70px;
+    left:50%;
+    transform:translateX(-50%);
+    width:80%;
+    text-align:center;
+    background:rgba(0,0,0,.55);
+    border:2px solid #4ff;
+    border-radius:15px;
+    padding:15px;
+    font-size:24px;
+    z-index:1000;
+}
+
+.word{
+    position:absolute;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    cursor:pointer;
+    user-select:none;
+    border-radius:999px;
+    font-weight:bold;
+    text-align:center;
+    box-shadow:0 0 20px rgba(255,255,255,.3);
+    transition:transform .15s;
+}
+
+.word:hover{
+    transform:scale(1.1);
+}
+
+.yes{
+    background:#1dd75b;
+    color:white;
+}
+
+.no{
+    background:#ff4444;
+    color:white;
+}
+
+.distraction{
+    background:#ffb400;
+    color:black;
+}
+
+.bomb{
+    background:#111;
+    border:3px solid red;
+    color:white;
+    font-size:36px;
+}
+
+.explosion{
+    position:absolute;
+    font-size:50px;
+    pointer-events:none;
+    animation:boom .5s forwards;
+}
+
+@keyframes boom{
+    from{
+        transform:scale(0.2);
+        opacity:1;
+    }
+    to{
+        transform:scale(2);
+        opacity:0;
+    }
+}
+
+#startScreen,
+#endScreen{
+    position:absolute;
+    inset:0;
+    display:flex;
+    flex-direction:column;
+    justify-content:center;
+    align-items:center;
+    background:rgba(0,0,0,.88);
+    z-index:2000;
+}
+
+button{
+    padding:15px 30px;
+    font-size:22px;
+    border:none;
+    border-radius:12px;
+    cursor:pointer;
+    background:#00d4ff;
+    margin-top:20px;
+}
+
+h1{
+    margin-bottom:20px;
+    color:#5cf5ff;
+}
+
+#scoreDisplay{
+    font-size:34px;
+    margin-bottom:20px;
+}
+</style>
+</head>
+
+<body>
+
+<div id="gameArea">
+
+<div id="hud">
+    <div>Level: <span id="level">1</span>/10</div>
+    <div>Score: <span id="score">0</span></div>
+</div>
+
+<div id="questionBox"></div>
+
+<div id="startScreen">
+    <h1>Digital Citizenship Sky Ninja</h1>
+    <p style="width:70%;text-align:center;font-size:20px;">
+        Click the correct flying answer. Avoid bombs!
+        A bomb sends you back to Level 1 and resets your score.
+    </p>
+    <button onclick="startGame()">Start Game</button>
+</div>
+
+<div id="endScreen" style="display:none;">
+    <h1>Mission Complete!</h1>
+    <div id="scoreDisplay"></div>
+    <button onclick="restartGame()">Play Again</button>
+</div>
+
+</div>
+
+<script>
+
+const questions = [
+{
+q:"Should you ask before playing games online?",
+a:"YES"
+},
+{
+q:"Can you be respectful online?",
+a:"YES"
+},
+{
+q:"Is it safe to share your favorite book online?",
+a:"YES"
+},
+{
+q:"Can you tell someone if you feel unsafe online?",
+a:"YES"
+},
+{
+q:"Is it safe to share your real name online?",
+a:"NO"
+},
+{
+q:"Is it safe to share your birthday online?",
+a:"NO"
+},
+{
+q:"Can you give strangers your phone number?",
+a:"NO"
+},
+{
+q:"Should you post pictures of your friends online?",
+a:"NO"
+},
+{
+q:"Is it safe to share your school online?",
+a:"NO"
+},
+{
+q:"Can you share your password online?",
+a:"NO"
+}
+];
+
+const distractions = [
+"MAYBE",
+"NOT SURE",
+"KIND OF"
+];
+
+let level=0;
+let score=0;
+let gameRunning=false;
+let spawnTimer;
+
+const area=document.getElementById("gameArea");
+
+function updateHUD(){
+document.getElementById("score").textContent=score;
+document.getElementById("level").textContent=level+1;
+}
+
+function setQuestion(){
+document.getElementById("questionBox").textContent=
+questions[level].q;
+updateHUD();
+}
+
+function beep(freq,duration){
+const ctx=new(window.AudioContext||window.webkitAudioContext)();
+const osc=ctx.createOscillator();
+const gain=ctx.createGain();
+
+osc.frequency.value=freq;
+osc.type="triangle";
+
+osc.connect(gain);
+gain.connect(ctx.destination);
+
+gain.gain.value=.15;
+
+osc.start();
+
+setTimeout(()=>{
+osc.stop();
+ctx.close();
+},duration);
+}
+
+function correctSound(){
+beep(700,150);
+setTimeout(()=>beep(900,150),100);
+}
+
+function wrongSound(){
+beep(180,350);
+}
+
+function bombSound(){
+beep(100,500);
+}
+
+function startGame(){
+document.getElementById("startScreen").style.display="none";
+
+level=0;
+score=0;
+gameRunning=true;
+
+setQuestion();
+
+spawnTimer=setInterval(spawnObjects,900);
+}
+
+function restartGame(){
+
+document
+.querySelectorAll(".word,.explosion")
+.forEach(e=>e.remove());
+
+document.getElementById("endScreen").style.display="none";
+
+clearInterval(spawnTimer);
+
+startGame();
+}
+
+function nextLevel(){
+
+level++;
+
+if(level>=questions.length){
+
+gameRunning=false;
+clearInterval(spawnTimer);
+
+document.getElementById("scoreDisplay").textContent=
+"Final Score: "+score;
+
+document.getElementById("endScreen").style.display="flex";
+
+return;
+}
+
+setQuestion();
+}
+
+function resetGameBomb(){
+
+bombSound();
+
+score=0;
+level=0;
+
+setQuestion();
+}
+
+function createBubble(text,type){
+
+const div=document.createElement("div");
+div.className="word "+type;
+div.textContent=text;
+
+let size=70+Math.random()*40;
+
+if(type==="bomb"){
+size=80;
+div.textContent="💣";
+}
+
+div.style.width=size+"px";
+div.style.height=size+"px";
+
+let side=Math.floor(Math.random()*4);
+
+let startX,startY;
+let vx,vy;
+
+if(side===0){
+startX=-100;
+startY=Math.random()*window.innerHeight;
+vx=3+Math.random()*4;
+vy=(Math.random()*4)-2;
+}
+else if(side===1){
+startX=window.innerWidth+100;
+startY=Math.random()*window.innerHeight;
+vx=-(3+Math.random()*4);
+vy=(Math.random()*4)-2;
+}
+else if(side===2){
+startX=Math.random()*window.innerWidth;
+startY=-100;
+vx=(Math.random()*4)-2;
+vy=3+Math.random()*4;
+}
+else{
+startX=Math.random()*window.innerWidth;
+startY=window.innerHeight+100;
+vx=(Math.random()*4)-2;
+vy=-(3+Math.random()*4);
+}
+
+div.style.left=startX+"px";
+div.style.top=startY+"px";
+
+area.appendChild(div);
+
+div.onclick=()=>{
+
+if(!gameRunning) return;
+
+if(type==="bomb"){
+
+createExplosion(div);
+div.remove();
+
+resetGameBomb();
+return;
+}
+
+if(text===questions[level].a){
+
+correctSound();
+score+=10;
+
+createExplosion(div);
+
+removeAllObjects();
+
+nextLevel();
+}
+else{
+
+wrongSound();
+score=Math.max(0,score-5);
+
+createExplosion(div);
+
+div.remove();
+}
+
+updateHUD();
+};
+
+function move(){
+
+if(!div.parentNode) return;
+
+startX+=vx;
+startY+=vy;
+
+div.style.left=startX+"px";
+div.style.top=startY+"px";
+
+if(
+startX<-150 ||
+startX>window.innerWidth+150 ||
+startY<-150 ||
+startY>window.innerHeight+150
+){
+div.remove();
+return;
+}
+
+requestAnimationFrame(move);
+}
+
+move();
+}
+
+function createExplosion(target){
+
+const e=document.createElement("div");
+
+e.className="explosion";
+e.textContent="✨";
+
+e.style.left=target.style.left;
+e.style.top=target.style.top;
+
+area.appendChild(e);
+
+setTimeout(()=>e.remove(),500);
+}
+
+function removeAllObjects(){
+document.querySelectorAll(".word").forEach(x=>x.remove());
+}
+
+function spawnObjects(){
+
+if(!gameRunning) return;
+
+createBubble("YES","yes");
+createBubble("NO","no");
+
+let d=
+distractions[
+Math.floor(Math.random()*distractions.length)
+];
+
+createBubble(d,"distraction");
+
+if(Math.random()<0.55){
+createBubble("BOMB","bomb");
+}
+}
+
+</script>
+
+</body>
+</html>
